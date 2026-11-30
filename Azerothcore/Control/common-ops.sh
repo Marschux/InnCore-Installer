@@ -327,8 +327,10 @@ EOF
     esac
 }
 
-# --- Daily restart schedule (worldserver) -----------------------------------
-# restart_times.conf : one "HH:MM;LEAD_MINUTES" per line (LEAD = in-game warning)
+# --- Restart schedule (worldserver) -----------------------------------------
+# restart_times.conf : one "HH:MM;LEAD_MINUTES[;DAYS]" per line (LEAD = in-game
+#                      warning; DAYS: empty = daily, "w:1,4" = ISO weekdays 1 Mon
+#                      .. 7 Sun, "m:15" = that day of the month, 1..28)
 # restart_skip.conf  : "YYYY-MM-DD" (whole day) or "YYYY-MM-DD;HH:MM" (one slot)
 # InnControl installed on this box (scripts at /opt/<dir>/, config/ next to
 # them): use its schedule files, so this menu, InnControl's menu and the web
@@ -361,18 +363,32 @@ restart_is_skipped() {   # restart_is_skipped <YYYY-MM-DD> <HH:MM>
     return 1
 }
 
+RESTART_DAYS_RE='^(w:[1-7](,[1-7])*|m:([1-9]|1[0-9]|2[0-8]))?$'
+
+restart_day_ok() {   # restart_day_ok <DAYS> <epoch at noon of the day>
+    local wd md
+    case "$1" in
+        "") return 0 ;;
+        w:*) printf -v wd '%(%u)T' "$2"; [[ ",${1#w:}," == *",$wd,"* ]] ;;
+        m:*) printf -v md '%(%d)T' "$2"; [ "$((10#$md))" -eq "${1#m:}" ] ;;
+        *) return 1 ;;
+    esac
+}
+
 # Echoes "EPOCH;HH:MM;LEAD" of the soonest non-skipped restart, or nothing.
 restart_next() {
     [ -s "$RESTART_TIMES_CONF" ] || return 1
-    local now="$EPOCHSECONDS" noon next=0 nt="" nl="" t l day dd ce
+    local now="$EPOCHSECONDS" noon next=0 nt="" nl="" t l w day dd ce
     # Calendar days via bash's printf %()T from today's noon: +/-1h of DST
     # shift never crosses midnight from there. Only the slot epoch needs date.
     noon="$(date -d 'today 12:00' +%s)"
-    while IFS=';' read -r t l || [ -n "$t" ]; do
-        _trim t "$t"; _trim l "$l"
+    while IFS=';' read -r t l w || [ -n "$t" ]; do
+        _trim t "$t"; _trim l "$l"; _trim w "$w"
         [[ "$t" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || continue
         [[ "$l" =~ ^[0-9]+$ ]] || continue
+        [[ "$w" =~ $RESTART_DAYS_RE ]] || continue
         for ((day = 0; day <= 60; day++)); do
+            restart_day_ok "$w" $((noon + day * 86400)) || continue
             printf -v dd '%(%Y-%m-%d)T' $((noon + day * 86400))
             ce="$(date -d "$dd $t" +%s 2>/dev/null)" || continue
             [ "$ce" -le "$now" ] && continue

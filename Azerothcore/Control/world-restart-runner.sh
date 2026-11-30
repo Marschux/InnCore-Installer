@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Long-running scheduler for the worldserver's daily restart. Started as a
-# systemd service (Type=simple, Restart=always) by world-menu.sh -> Daily
+# Long-running scheduler for the worldserver's restarts (daily, weekly or monthly). Started as a
+# systemd service (Type=simple, Restart=always) by world-menu.sh -> Restart
 # restart timer -> Enable. On each start it computes the next restart from
 # restart_times.conf / restart_skip.conf, waits, warns players in-game, hands
 # the worldserver a timed `server shutdown`, waits for a clean stop, then
@@ -31,7 +31,7 @@ log "Next restart at $time ($(date -d "@$target" '+%F %H:%M')), warning $lead mi
 wait_until "$warn"
 
 if has_session "$SESSION"; then
-    tmx send-keys -t "$SESSION" "announce Daily restart in ${lead} minute(s) - please log out at a safe spot." Enter
+    tmx send-keys -t "$SESSION" "announce Server restart in ${lead} minute(s) - please log out at a safe spot." Enter
     tmx send-keys -t "$SESSION" "saveall" Enter
     sleep 1
     tmx send-keys -t "$SESSION" "server shutdown ${lead_s}" Enter

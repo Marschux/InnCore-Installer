@@ -54,7 +54,7 @@ restart_cancel_armed() {   # restart_cancel_armed [force]
         if [ -z "${1:-}" ] && [ "$(restart_next | cut -d';' -f1)" = "$armed" ]; then return 0; fi
         if has_session "$WORLD_SESSION"; then
             tmx send-keys -t "$WORLD_SESSION" "server shutdown cancel" Enter
-            tmx send-keys -t "$WORLD_SESSION" "announce Daily restart cancelled." Enter
+            tmx send-keys -t "$WORLD_SESSION" "announce Server restart cancelled." Enter
             echo "Pending in-game shutdown cancelled."
         fi
     fi
@@ -72,7 +72,7 @@ restart_sched_enable() {
     [ -s "$RESTART_TIMES_CONF" ] || { echo "Add at least one restart time first."; return 1; }
     sudo tee "/etc/systemd/system/$WORLD_TIMER_NAME" >/dev/null <<EOF
 [Unit]
-Description=AzerothCore worldserver daily restart scheduler
+Description=AzerothCore worldserver restart scheduler
 After=network-online.target
 
 [Service]
@@ -87,14 +87,14 @@ RestartSec=60
 WantedBy=multi-user.target
 EOF
     sudo systemctl daemon-reload
-    sudo systemctl enable --now "$WORLD_TIMER_NAME" && echo "Daily restart scheduler enabled."
+    sudo systemctl enable --now "$WORLD_TIMER_NAME" && echo "Restart scheduler enabled."
 }
 
 restart_sched_disable() {
     sudo systemctl disable --now "$WORLD_TIMER_NAME" 2>/dev/null || true
     restart_cancel_armed force
     sudo systemctl daemon-reload
-    echo "Daily restart scheduler disabled."
+    echo "Restart scheduler disabled."
 }
 
 # Rewrite <file> without the lines grep matches: drop_lines <file> <grep-args...>
@@ -105,7 +105,7 @@ restart_timer() {
     touch "$f" "$s" 2>/dev/null
     while true; do
         clear
-        box_title "DAILY RESTART SCHEDULE" "$COLOR_TOOLS"; echo ""
+        box_title "RESTART SCHEDULE" "$COLOR_TOOLS"; echo ""
         if systemctl is-active --quiet "$WORLD_TIMER_NAME" 2>/dev/null; then
             echo -e "  Scheduler: ${GREEN}ACTIVE${RESET}"
         else
@@ -114,7 +114,7 @@ restart_timer() {
         echo ""
         echo "  Restart times:"
         if [ -s "$f" ]; then
-            grep -vE '^\s*(#|$)' "$f" | while IFS=';' read -r t l; do printf "    %s   lead %s min\n" "$t" "$l"; done
+            grep -vE '^\s*(#|$)' "$f" | while IFS=';' read -r t l d; do printf "    %s   lead %s min   %s\n" "$t" "$l" "${d:-daily}"; done
         else echo "    (none)"; fi
         echo ""
         echo "  Skipped:"
@@ -134,11 +134,13 @@ restart_timer() {
         read -rp "🔹  Choice: " c
         case "$c" in
             1) read -rp "Time HH:MM: " t; read -rp "Lead minutes (in-game warning) [15]: " l; l="${l:-15}"
-               if [[ "$t" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] && [[ "$l" =~ ^[0-9]+$ ]] && [ "$l" -ge 1 ] && [ "$l" -le 1440 ]; then
+               read -rp "Days (blank = daily, w:1,4 = Mon+Thu, m:1 = 1st of the month): " d
+               if [[ "$t" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] && [[ "$l" =~ ^[0-9]+$ ]] && [ "$l" -ge 1 ] && [ "$l" -le 1440 ] \
+                  && [[ "$d" =~ $RESTART_DAYS_RE ]]; then
                    drop_lines "$f" "^${t};"
-                   echo "${t};${l}" >> "$f"; sort -o "$f" "$f"
-                   echo "Saved $t (lead $l min)."; restart_sched_reload
-               else echo "Invalid time or lead."; fi
+                   echo "${t};${l}${d:+;$d}" >> "$f"; sort -o "$f" "$f"
+                   echo "Saved $t (lead $l min, ${d:-daily})."; restart_sched_reload
+               else echo "Invalid time, lead or days."; fi
                sleep 1 ;;
             2) read -rp "Time HH:MM to delete: " t
                if [[ "$t" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
@@ -209,9 +211,9 @@ timer_dot() {
     local nd next=""
     if nd="$(restart_next)"; then printf -v next " ${DIM}(next %(%a %H:%M)T)${RESET}" "${nd%%;*}"; fi
     if systemctl is-active --quiet "$WORLD_TIMER_NAME" 2>/dev/null; then
-        status_row ⏰ "Daily restart:" "${GREEN}ENABLED${RESET}${next}"
+        status_row ⏰ "Restart timer:" "${GREEN}ENABLED${RESET}${next}"
     else
-        status_row ⏰ "Daily restart:" "${RED}DISABLED${RESET}"
+        status_row ⏰ "Restart timer:" "${RED}DISABLED${RESET}"
     fi
 }
 
@@ -233,7 +235,7 @@ render_menu() {
     echo -e "  ${COLOR_LOGS}[6]${RESET}  💾  Save world                 ${COLOR_LOGS}[7]${RESET}  🖥️  World console"
 
     menu_section "$COLOR_TOOLS" "🗄️  TOOLS"
-    echo -e "  ${COLOR_TOOLS}[8]${RESET}  🚀  Autostart                  ${COLOR_TOOLS}[9]${RESET}  ⏰  Daily restart timer"
+    echo -e "  ${COLOR_TOOLS}[8]${RESET}  🚀  Autostart                  ${COLOR_TOOLS}[9]${RESET}  ⏰  Restart timer"
     echo -e "  ${COLOR_TOOLS}[10]${RESET} 🛠️  Build tools                ${COLOR_TOOLS}[11]${RESET} 👤  Delete account"
     echo -e "  ${COLOR_TOOLS}[12]${RESET} 🐬  Character DB console"
 

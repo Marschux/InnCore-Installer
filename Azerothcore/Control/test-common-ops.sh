@@ -68,6 +68,21 @@ printf 'not-a-time;x\n25:99;5\n%s;5\n' "$past" > "$RESTART_TIMES_CONF"
 : > "$RESTART_SKIP_CONF"
 chk "garbage tolerated" "$(field "$(restart_next)" 2)" "$past"
 
+# weekly / monthly days: the next matching day after tomorrow's slot
+: > "$RESTART_SKIP_CONF"
+wd2="$(date -d '+2 days' +%u)"
+echo "$past;10;w:$wd2" > "$RESTART_TIMES_CONF"
+chk "weekly day" "$(field "$(restart_next)" 1)" "$(date -d "$(date -d '+2 days' +%F) $past" +%s)"
+md3="$(date -d '+3 days' +%-d)"
+if [ "$md3" -le 28 ]; then
+    echo "$past;10;m:$md3" > "$RESTART_TIMES_CONF"
+    chk "monthly day" "$(field "$(restart_next)" 1)" "$(date -d "$(date -d '+3 days' +%F) $past" +%s)"
+fi
+printf '%s;10;w:8
+%s;10;m:29
+' "$past" "$past" > "$RESTART_TIMES_CONF"
+restart_next >/dev/null; chk "bad days ignored" "$?" "1"
+
 # merge_values: template wins unless the operator changed a key away from the
 # baseline; extras survive at the end, comments after values are ignored.
 d="$SCRIPT_DIR/m"; mkdir -p "$d"
