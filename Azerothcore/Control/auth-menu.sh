@@ -179,8 +179,9 @@ case "${1:-menu}" in
     start) start_auth ;;
     stop) stop_auth ;;
     restart) restart_auth ;;
+    kill) server_kill authserver "$AUTH_SESSION" ;;  # panel: confirmed there
     status) server_status authserver "$AUTH_SESSION" ;;
     update) update_control ;;
     menu) menu ;;
-    *) echo "Usage: $0 [menu|start|stop|restart|status|update]"; exit 1 ;;
+    *) echo "Usage: $0 [menu|start|stop|restart|kill|status|update]"; exit 1 ;;
 esac

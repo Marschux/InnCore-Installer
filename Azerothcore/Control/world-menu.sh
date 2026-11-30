@@ -280,8 +280,9 @@ case "${1:-menu}" in
     start) wait_for_login_db; start_world ;;  # boot/scripted start: auth DB may lag
     stop) stop_world ;;
     restart) restart_world ;;
+    kill) server_kill worldserver "$WORLD_SESSION" ;;  # panel: confirmed there
     status) server_status worldserver "$WORLD_SESSION" ;;
     update) update_control ;;
     menu) menu ;;
-    *) echo "Usage: $0 [menu|start|stop|restart|status|update]"; exit 1 ;;
+    *) echo "Usage: $0 [menu|start|stop|restart|kill|status|update]"; exit 1 ;;
 esac
