@@ -31,7 +31,12 @@ log "Next restart at $time ($(date -d "@$target" '+%F %H:%M')), warning $lead mi
 wait_until "$warn"
 
 if has_session "$SESSION"; then
-    tmx send-keys -t "$SESSION" "announce Server restart in ${lead} minute(s) - please log out at a safe spot." Enter
+    # restart_message.conf (InnCore Innkeeper: per realm): the announcement, {min} = lead
+    # minutes; read now, so a change counts without restarting this runner.
+    msg="$(grep -v '^[[:space:]]*#' "$SCRIPT_DIR/restart_message.conf" 2>/dev/null | grep -m1 -v '^[[:space:]]*$')"
+    [ -n "$msg" ] || msg="Server restart in {min} minute(s) - please log out at a safe spot."
+    tmx send-keys -t "$SESSION" -l "announce ${msg//\{min\}/$lead}"
+    tmx send-keys -t "$SESSION" Enter
     tmx send-keys -t "$SESSION" "saveall" Enter
     sleep 1
     tmx send-keys -t "$SESSION" "server shutdown ${lead_s}" Enter
