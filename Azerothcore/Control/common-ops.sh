@@ -328,9 +328,10 @@ EOF
 }
 
 # --- Restart schedule (worldserver) -----------------------------------------
-# restart_times.conf : one "HH:MM;LEAD_MINUTES[;DAYS]" per line (LEAD = in-game
-#                      warning; DAYS: empty = daily, "w:1,4" = ISO weekdays 1 Mon
-#                      .. 7 Sun, "m:15" = that day of the month, 1..28)
+# restart_times.conf : one "HH:MM;LEAD_MINUTES[;DAYS[;ANNOUNCEMENT]]" per line (LEAD =
+#                      in-game warning; DAYS: empty = daily, "w:1,4" = ISO weekdays 1 Mon
+#                      .. 7 Sun, "m:15" = that day of the month, 1..28; ANNOUNCEMENT: sent
+#                      when the warning starts, {min} = LEAD, the rest of the line)
 # restart_skip.conf  : "YYYY-MM-DD" (whole day) or "YYYY-MM-DD;HH:MM" (one slot)
 # InnControl installed on this box (scripts at /opt/<dir>/, config/ next to
 # them): use its schedule files, so this menu, InnControl's menu and the web
@@ -375,15 +376,15 @@ restart_day_ok() {   # restart_day_ok <DAYS> <epoch at noon of the day>
     esac
 }
 
-# Echoes "EPOCH;HH:MM;LEAD" of the soonest non-skipped restart, or nothing.
+# Echoes "EPOCH;HH:MM;LEAD;ANNOUNCEMENT" of the soonest non-skipped restart, or nothing.
 restart_next() {
     [ -s "$RESTART_TIMES_CONF" ] || return 1
-    local now="$EPOCHSECONDS" noon next=0 nt="" nl="" t l w day dd ce
+    local now="$EPOCHSECONDS" noon next=0 nt="" nl="" nm="" t l w m day dd ce
     # Calendar days via bash's printf %()T from today's noon: +/-1h of DST
     # shift never crosses midnight from there. Only the slot epoch needs date.
     noon="$(date -d 'today 12:00' +%s)"
-    while IFS=';' read -r t l w || [ -n "$t" ]; do
-        _trim t "$t"; _trim l "$l"; _trim w "$w"
+    while IFS=';' read -r t l w m || [ -n "$t" ]; do
+        _trim t "$t"; _trim l "$l"; _trim w "$w"; _trim m "$m"
         [[ "$t" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || continue
         [[ "$l" =~ ^[0-9]+$ ]] || continue
         [[ "$w" =~ $RESTART_DAYS_RE ]] || continue
@@ -393,12 +394,12 @@ restart_next() {
             ce="$(date -d "$dd $t" +%s 2>/dev/null)" || continue
             [ "$ce" -le "$now" ] && continue
             restart_is_skipped "$dd" "$t" && continue
-            if [ "$next" -eq 0 ] || [ "$ce" -lt "$next" ]; then next="$ce"; nt="$t"; nl="$l"; fi
+            if [ "$next" -eq 0 ] || [ "$ce" -lt "$next" ]; then next="$ce"; nt="$t"; nl="$l"; nm="$m"; fi
             break
         done
     done < "$RESTART_TIMES_CONF"
     [ "$next" -eq 0 ] && return 1
-    printf '%s;%s;%s\n' "$next" "$nt" "$nl"
+    printf '%s;%s;%s;%s\n' "$next" "$nt" "$nl" "$nm"
 }
 
 # The RHS of a "key = value" line: everything after the first '=', with a

@@ -114,7 +114,7 @@ restart_timer() {
         echo ""
         echo "  Restart times:"
         if [ -s "$f" ]; then
-            grep -vE '^\s*(#|$)' "$f" | while IFS=';' read -r t l d; do printf "    %s   lead %s min   %s\n" "$t" "$l" "${d:-daily}"; done
+            grep -vE '^\s*(#|$)' "$f" | while IFS=';' read -r t l d m; do printf "    %s   lead %s min   %s   %s\n" "$t" "$l" "${d:-daily}" "$m"; done
         else echo "    (none)"; fi
         echo ""
         echo "  Skipped:"
@@ -124,7 +124,7 @@ restart_timer() {
             done
         else echo "    (none)"; fi
         if nd="$(restart_next)"; then
-            IFS=';' read -r t l d <<< "$nd"
+            IFS=";" read -r t l d _ <<< "$nd"
             echo -e "\n  Next: ${CYAN}$(date -d "@$t" '+%F %H:%M')${RESET} (lead $d min)"
         fi
         echo ""; menu_footer
